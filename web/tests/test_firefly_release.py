@@ -1,5 +1,6 @@
 """Safety checks for the offline release launcher (no NPU required)."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 
@@ -55,6 +56,23 @@ def test_configure_preserves_explicit_settings(release, monkeypatch):
     assert os.environ["EDGECHESS_BACKEND"] == "rknn_fp16"
     assert os.environ["EDGECHESS_AUDIO_DEVICE"] == "default"
     assert os.environ["STOCKFISH_PATH"] == str(release.ROOT / "stockfish/stockfish")
+
+
+@pytest.mark.parametrize("backend", ["rknn_int8", "rknn_fp16"])
+def test_configure_uses_packaged_precision(release, monkeypatch, backend):
+    (release.ROOT / "PACKAGE.json").write_text(json.dumps({"backends": [backend]}))
+    monkeypatch.delenv("EDGECHESS_BACKEND", raising=False)
+    monkeypatch.setenv("EDGECHESS_AUDIO_DEVICE", "default")
+    release.configure()
+    assert os.environ["EDGECHESS_BACKEND"] == backend
+
+
+def test_check_enforces_packaged_glibc(release, monkeypatch):
+    (release.ROOT / "PACKAGE.json").write_text(json.dumps({"minimum_glibc": "2.31"}))
+    monkeypatch.setattr(release.platform, "machine", lambda: "aarch64")
+    monkeypatch.setattr(release.os, "confstr", lambda _: "glibc 2.28")
+    with pytest.raises(RuntimeError, match="glibc >= 2.31"):
+        release.check()
 
 
 def test_background_start_refuses_occupied_port(release, monkeypatch):

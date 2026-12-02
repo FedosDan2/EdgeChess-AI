@@ -24,7 +24,9 @@ def configure():
     os.environ.setdefault("STOCKFISH_PATH", str(ROOT / "stockfish/stockfish"))
     os.environ.setdefault("EDGECHESS_PROFILE", "3d")
     os.environ.setdefault("EDGECHESS_3D_MODEL", "chess3d_m")
-    os.environ.setdefault("EDGECHESS_BACKEND", "rknn_int8")
+    if "EDGECHESS_BACKEND" not in os.environ:
+        package = json.loads((ROOT / "PACKAGE.json").read_text())
+        os.environ["EDGECHESS_BACKEND"] = package["backends"][0]
     os.environ.setdefault("EDGECHESS_STOCKFISH_THREADS", "1")
     os.environ.setdefault("EDGECHESS_STOCKFISH_HASH_MB", "64")
     os.environ.setdefault("EDGECHESS_TTS_THREADS", "1")
@@ -69,8 +71,9 @@ def check(audio=False):
     if platform.machine() != "aarch64":
         raise RuntimeError("This release requires Linux ARM64 (aarch64)")
     libc = os.confstr("CS_GNU_LIBC_VERSION")
-    if tuple(map(int, libc.split()[-1].split("."))) < (2, 35):
-        raise RuntimeError("Stockfish requires glibc >= 2.35; use Ubuntu 22.04/24.04 or newer")
+    minimum = json.loads((ROOT / "PACKAGE.json").read_text()).get("minimum_glibc", "2.35")
+    if tuple(map(int, libc.split()[-1].split("."))) < tuple(map(int, minimum.split("."))):
+        raise RuntimeError(f"This release requires glibc >= {minimum}")
     for line in (ROOT / "FILES.sha256").read_text().splitlines():
         digest, name = line.split("  ", 1)
         path = ROOT / name

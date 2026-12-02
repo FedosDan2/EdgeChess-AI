@@ -78,7 +78,12 @@ def main():
         precision = matched / actual_count if actual_count else 0
         # These thresholds check conversion drift, not the model's task accuracy.
         passed = bool(rows) and reference_count > 0 and recall >= .95 and precision >= .95
-        save_json(out / "comparison.json", {"precision": args.precision, "passed": passed, "quantization_algorithm":args.algorithm,
+        calibration = ROOT / "data" / MODEL_DATA[args.model] / "calibration_manifest.json"
+        calibration_info = json.loads(calibration.read_text()) if quantized else None
+        save_json(out / "comparison.json", {"precision": args.precision, "passed": passed, "quantization_algorithm":args.algorithm if quantized else None,
+            "verification_image_count": len(rows),
+            "calibration_image_count": len(calibration_info["images"]) if calibration_info else 0,
+            "calibration_manifest_sha256": sha256(calibration) if calibration_info else None,
             "note": "Simulator only. Agreement with PyTorch at IoU>=0.9, confidence>=0.25; NOT ground-truth mAP.",
             "agreement_recall": recall, "agreement_precision": precision, "matched": matched,
             "reference_count": reference_count, "actual_count": actual_count,
